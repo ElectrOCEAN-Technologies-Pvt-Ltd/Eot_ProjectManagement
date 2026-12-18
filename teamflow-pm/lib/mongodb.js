@@ -1,11 +1,14 @@
-if (process.env.NODE_ENV !== "production") {
-  require("dotenv").config({ path: ".env.local" });
-}
-const dns = require("node:dns");
-dns.setServers(["8.8.8.8", "1.1.1.1"]);
+
 const { MongoClient } = require("mongodb");
 
-let clientPromise;
+// Load local credentials only during local development.
+// Vercel provides environment variables automatically.
+if (!process.env.MONGODB_URI && process.env.NODE_ENV !== "production") {
+  require("dotenv").config({ path: ".env.local" });
+}
+
+let clientPromise = null;
+let cachedUri = null;
 
 function getClient() {
   const uri = process.env.MONGODB_URI;
@@ -14,14 +17,25 @@ function getClient() {
     throw new Error("MONGODB_URI is missing");
   }
 
-  if (!clientPromise) {
+  if (!process.env.MONGODB_DB) {
+    throw new Error("MONGODB_DB is missing");
+  }
+
+  if (!clientPromise || cachedUri !== uri) {
+    cachedUri = uri;
+
     const client = new MongoClient(uri, {
-      maxPoolSize: 10,
+      maxPoolSize: 5,
+      minPoolSize: 0,
+      maxIdleTimeMS: 30000,
       serverSelectionTimeoutMS: 10000,
+      connectTimeoutMS: 10000,
+      retryWrites: true
     });
 
     clientPromise = client.connect().catch((error) => {
       clientPromise = null;
+      cachedUri = null;
       throw error;
     });
   }
@@ -31,7 +45,7 @@ function getClient() {
 
 async function getDatabase() {
   const client = await getClient();
-  return client.db(process.env.MONGODB_DB || "projectManagement");
+  return client.db(process.env.MONGODB_DB);
 }
 
 module.exports = { getDatabase };
