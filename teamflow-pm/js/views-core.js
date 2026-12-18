@@ -693,7 +693,7 @@
 
         doc.setFontSize(16);
         doc.setTextColor(15, 23, 42);
-        doc.text('TeamFlow PM — Task List Report', 40, 40);
+        doc.text('ElectrOCEAN PM — Task List Report', 40, 40);
 
         doc.setFontSize(10);
         doc.setTextColor(100, 116, 139);
@@ -769,7 +769,7 @@
             th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left}
             th{background:#4f46e5;color:#fff}
           </style></head><body>
-          <h1>TeamFlow PM — Task List Report</h1>
+          <h1>ElectrOCEAN PM — Task List Report</h1>
           <p>Project: ${UI.esc(projLabel)} | Generated: ${today} | Tasks: ${tasks.length} (${doneCount} Done)</p>
           <table><thead><tr><th>Key</th><th>Title</th><th>Project</th><th>Assignee</th><th>Status</th><th>Priority</th><th>Start Date</th><th>End Date</th><th>Est.</th><th>Logged</th></tr></thead>
           <tbody>${rowsHtml}</tbody></table>

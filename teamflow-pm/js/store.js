@@ -1,543 +1,139 @@
-/* TeamFlow PM — Reactive LocalStorage Data Store */
+/* TeamFlow PM — MongoDB-backed reactive store */
 (function () {
   const STORAGE_KEY = 'teamflow_pm_state_v1';
   const SESSION_KEY = 'teamflow_session_user_id';
 
-  function ensureMemberCredentials(members) {
-    (members || []).forEach((m, idx) => {
-      if (!m.username) {
-        const base = (m.name || m.email || `user${idx + 1}`).split(/[\s@]+/)[0].toLowerCase().replace(/[^a-z0-9_]/g, '');
-        m.username = base || `user${idx + 1}`;
-      }
-      if (!m.password) {
-        m.password = 'password123';
-      }
-    });
-  }
-
+  // Business data is loaded exclusively from MongoDB after authentication.
   const DEFAULT_STATE = {
-    theme: 'light',
-    currentUserId: 'usr-1',
-    selectedProjectId: 'all',
-    activeView: 'dashboard',
-    projects: [
-      {
-        id: 'prj-1',
-        key: 'CORE',
-        name: 'Core Platform v3.0',
-        description: 'Next-gen API gateway, authentication, and multi-tenant workspace engine.',
-        status: 'Active',
-        priority: 'High',
-        leadId: 'usr-1',
-        startDate: '2026-11-15',
-        dueDate: '2027-01-30',
-        color: '#4f46e5',
-        tags: ['Backend', 'Architecture', 'Q1-Goal']
-      },
-      {
-        id: 'prj-2',
-        key: 'MOB',
-        name: 'Mobile App Redesign',
-        description: 'iOS & Android unified design system, offline sync, and push notification center.',
-        status: 'Active',
-        priority: 'Critical',
-        leadId: 'usr-2',
-        startDate: '2026-12-01',
-        dueDate: '2027-02-15',
-        color: '#0ea5e9',
-        tags: ['Mobile', 'UI/UX', 'React Native']
-      },
-      {
-        id: 'prj-3',
-        key: 'DATA',
-        name: 'Analytics & BI Pipeline',
-        description: 'Real-time event streaming, executive KPI dashboards, and automated CSV/PDF exports.',
-        status: 'Planning',
-        priority: 'Medium',
-        leadId: 'usr-4',
-        startDate: '2026-12-10',
-        dueDate: '2027-03-10',
-        color: '#10b981',
-        tags: ['Data', 'ETL', 'Reporting']
-      },
-      {
-        id: 'prj-4',
-        key: 'SEC',
-        name: 'SOC2 Compliance & Audit',
-        description: 'Security controls, audit logging, SSO/SAML hardening, and penetration testing.',
-        status: 'On Hold',
-        priority: 'High',
-        leadId: 'usr-5',
-        startDate: '2026-11-01',
-        dueDate: '2027-01-20',
-        color: '#f59e0b',
-        tags: ['Security', 'Compliance']
-      }
-    ],
-    members: [
-      {
-        id: 'usr-1',
-        username: 'aarav',
-        password: 'password123',
-        name: 'Aarav Deshmukh',
-        email: 'aarav@teamflow.io',
-        role: 'Engineering Manager',
-        department: 'Engineering',
-        accessLevel: 'Admin',
-        capacityHoursPerWeek: 40,
-        hourlyRate: 95,
-        status: 'Online',
-        skills: ['Architecture', 'Node.js', 'System Design', 'Agile'],
-        avatarColor: '#4f46e5',
-        joinedAt: '2024-03-12'
-      },
-      {
-        id: 'usr-2',
-        username: 'meera',
-        password: 'password123',
-        name: 'Meera Nair',
-        email: 'meera@teamflow.io',
-        role: 'Lead Product Designer',
-        department: 'Design',
-        accessLevel: 'Manager',
-        capacityHoursPerWeek: 40,
-        hourlyRate: 85,
-        status: 'Online',
-        skills: ['Figma', 'Design Systems', 'UX Research', 'Prototyping'],
-        avatarColor: '#0ea5e9',
-        joinedAt: '2024-06-01'
-      },
-      {
-        id: 'usr-3',
-        username: 'rohan',
-        password: 'password123',
-        name: 'Rohan Kulkarni',
-        email: 'rohan@teamflow.io',
-        role: 'Senior Frontend Engineer',
-        department: 'Engineering',
-        accessLevel: 'Member',
-        capacityHoursPerWeek: 40,
-        hourlyRate: 80,
-        status: 'Busy',
-        skills: ['TypeScript', 'React', 'CSS', 'Performance'],
-        avatarColor: '#8b5cf6',
-        joinedAt: '2024-09-18'
-      },
-      {
-        id: 'usr-4',
-        username: 'priya',
-        password: 'password123',
-        name: 'Priya Sharma',
-        email: 'priya@teamflow.io',
-        role: 'Data & BI Lead',
-        department: 'Data',
-        accessLevel: 'Manager',
-        capacityHoursPerWeek: 36,
-        hourlyRate: 90,
-        status: 'Online',
-        skills: ['SQL', 'Python', 'Kafka', 'Analytics'],
-        avatarColor: '#10b981',
-        joinedAt: '2025-01-10'
-      },
-      {
-        id: 'usr-5',
-        username: 'kabir',
-        password: 'password123',
-        name: 'Kabir Verma',
-        email: 'kabir@teamflow.io',
-        role: 'DevOps & Security Engineer',
-        department: 'Infrastructure',
-        accessLevel: 'Member',
-        capacityHoursPerWeek: 40,
-        hourlyRate: 88,
-        status: 'Away',
-        skills: ['AWS', 'Kubernetes', 'Terraform', 'SOC2'],
-        avatarColor: '#f59e0b',
-        joinedAt: '2025-04-22'
-      },
-      {
-        id: 'usr-6',
-        username: 'ananya',
-        password: 'password123',
-        name: 'Ananya Iyer',
-        email: 'ananya@teamflow.io',
-        role: 'QA & Release Lead',
-        department: 'Quality',
-        accessLevel: 'Member',
-        capacityHoursPerWeek: 35,
-        hourlyRate: 72,
-        status: 'Online',
-        skills: ['Playwright', 'CI/CD', 'Test Automation', 'API Testing'],
-        avatarColor: '#ec4899',
-        joinedAt: '2025-07-05'
-      }
-    ],
-    sprints: [
-      {
-        id: 'spr-1',
-        projectId: 'prj-1',
-        name: 'Sprint 14 — Auth & Tenant Isolation',
-        goal: 'Complete OAuth2 PKCE flow and row-level tenant isolation.',
-        startDate: '2026-12-07',
-        endDate: '2026-12-21',
-        status: 'Active'
-      },
-      {
-        id: 'spr-2',
-        projectId: 'prj-2',
-        name: 'Sprint 8 — Mobile Design Tokens',
-        goal: 'Ship unified dark/light tokens and navigation shell.',
-        startDate: '2026-12-14',
-        endDate: '2026-12-28',
-        status: 'Active'
-      }
-    ],
-    tasks: [
-      {
-        id: 'CORE-101',
-        projectId: 'prj-1',
-        sprintId: 'spr-1',
-        title: 'Implement OAuth2 PKCE & Refresh Token Rotation',
-        description: 'Add secure token rotation with reuse detection and Redis session revocation.',
-        status: 'In Progress',
-        priority: 'Critical',
-        assigneeId: 'usr-1',
-        reporterId: 'usr-1',
-        startDate: '2026-12-08',
-        dueDate: '2026-12-18',
-        estimatedHours: 16,
-        loggedHours: 11,
-        storyPoints: 8,
-        tags: ['Auth', 'Security'],
-        subtasks: [
-          { id: 'st-1', title: 'Token rotation endpoint', done: true },
-          { id: 'st-2', title: 'Reuse detection & revoke family', done: true },
-          { id: 'st-3', title: 'Integration test suite', done: false }
-        ],
-        comments: [
-          { id: 'c-1', authorId: 'usr-5', text: 'Make sure refresh cookie uses SameSite=Lax.', createdAt: '2026-12-14 11:20' }
-        ]
-      },
-      {
-        id: 'CORE-102',
-        projectId: 'prj-1',
-        sprintId: 'spr-1',
-        title: 'Multi-tenant RBAC Policy Middleware',
-        description: 'Enforce role-based permissions per workspace and project scope.',
-        status: 'Review',
-        priority: 'High',
-        assigneeId: 'usr-3',
-        reporterId: 'usr-1',
-        startDate: '2026-12-09',
-        dueDate: '2026-12-17',
-        estimatedHours: 12,
-        loggedHours: 10,
-        storyPoints: 5,
-        tags: ['RBAC', 'API'],
-        subtasks: [
-          { id: 'st-4', title: 'Policy evaluator', done: true },
-          { id: 'st-5', title: 'Unit tests for Admin/Member/Viewer', done: true }
-        ],
-        comments: []
-      },
-      {
-        id: 'CORE-103',
-        projectId: 'prj-1',
-        sprintId: 'spr-1',
-        title: 'Rate Limiter & API Gateway Telemetry',
-        description: 'Per-tenant sliding window rate limiting with Prometheus metrics.',
-        status: 'To Do',
-        priority: 'Medium',
-        assigneeId: 'usr-5',
-        reporterId: 'usr-1',
-        startDate: '2026-12-15',
-        dueDate: '2026-12-22',
-        estimatedHours: 10,
-        loggedHours: 0,
-        storyPoints: 5,
-        tags: ['Gateway', 'Observability'],
-        subtasks: [],
-        comments: []
-      },
-      {
-        id: 'CORE-104',
-        projectId: 'prj-1',
-        sprintId: 'spr-1',
-        title: 'Database Migration v3.0 Schema',
-        description: 'Zero-downtime migration scripts for workspace_members and audit_events.',
-        status: 'Done',
-        priority: 'High',
-        assigneeId: 'usr-4',
-        reporterId: 'usr-1',
-        startDate: '2026-12-04',
-        dueDate: '2026-12-12',
-        estimatedHours: 8,
-        loggedHours: 7.5,
-        storyPoints: 3,
-        tags: ['Database'],
-        subtasks: [
-          { id: 'st-6', title: 'Write up/down migrations', done: true },
-          { id: 'st-7', title: 'Verify staging rollback', done: true }
-        ],
-        comments: []
-      },
-      {
-        id: 'MOB-201',
-        projectId: 'prj-2',
-        sprintId: 'spr-2',
-        title: 'Design System Component Kit in Figma',
-        description: 'Finalize buttons, cards, bottom sheets, and typography scale.',
-        status: 'Done',
-        priority: 'High',
-        assigneeId: 'usr-2',
-        reporterId: 'usr-2',
-        startDate: '2026-12-03',
-        dueDate: '2026-12-13',
-        estimatedHours: 14,
-        loggedHours: 13,
-        storyPoints: 5,
-        tags: ['Design', 'Figma'],
-        subtasks: [],
-        comments: []
-      },
-      {
-        id: 'MOB-202',
-        projectId: 'prj-2',
-        sprintId: 'spr-2',
-        title: 'Offline Task Queue & Conflict Resolution',
-        description: 'Persist mutations locally when offline and reconcile with server timestamps.',
-        status: 'In Progress',
-        priority: 'Critical',
-        assigneeId: 'usr-3',
-        reporterId: 'usr-2',
-        startDate: '2026-12-11',
-        dueDate: '2026-12-20',
-        estimatedHours: 18,
-        loggedHours: 9,
-        storyPoints: 8,
-        tags: ['Mobile', 'Sync'],
-        subtasks: [
-          { id: 'st-8', title: 'IndexedDB queue adapter', done: true },
-          { id: 'st-9', title: 'Last-write-wins merge resolver', done: false }
-        ],
-        comments: []
-      },
-      {
-        id: 'MOB-203',
-        projectId: 'prj-2',
-        sprintId: 'spr-2',
-        title: 'E2E Smoke Tests for Mobile Checkout & Tasks',
-        description: 'Automated Playwright/Detox test coverage for core mobile flows.',
-        status: 'To Do',
-        priority: 'Medium',
-        assigneeId: 'usr-6',
-        reporterId: 'usr-2',
-        startDate: '2026-12-16',
-        dueDate: '2026-12-26',
-        estimatedHours: 12,
-        loggedHours: 2,
-        storyPoints: 5,
-        tags: ['QA', 'Automation'],
-        subtasks: [],
-        comments: []
-      },
-      {
-        id: 'DATA-301',
-        projectId: 'prj-3',
-        sprintId: null,
-        title: 'Executive KPI Warehouse Schema',
-        description: 'Star schema for velocity, cycle time, burn rate, and team utilization.',
-        status: 'In Progress',
-        priority: 'High',
-        assigneeId: 'usr-4',
-        reporterId: 'usr-4',
-        startDate: '2026-12-12',
-        dueDate: '2026-12-24',
-        estimatedHours: 16,
-        loggedHours: 6,
-        storyPoints: 8,
-        tags: ['SQL', 'Warehouse'],
-        subtasks: [],
-        comments: []
-      },
-      {
-        id: 'SEC-401',
-        projectId: 'prj-4',
-        sprintId: null,
-        title: 'SAML 2.0 Enterprise SSO Integration',
-        description: 'Support Okta and Azure AD identity providers with JIT provisioning.',
-        status: 'Blocked',
-        priority: 'High',
-        assigneeId: 'usr-5',
-        reporterId: 'usr-1',
-        startDate: '2026-12-05',
-        dueDate: '2026-12-19',
-        estimatedHours: 14,
-        loggedHours: 4,
-        storyPoints: 8,
-        tags: ['SSO', 'Enterprise'],
-        subtasks: [],
-        comments: [
-          { id: 'c-2', authorId: 'usr-5', text: 'Waiting on sandbox IdP metadata from security vendor.', createdAt: '2026-12-15 16:40' }
-        ]
-      }
-    ],
-    timeLogs: [
-      { id: 'tl-1', taskId: 'CORE-101', memberId: 'usr-1', date: '2026-12-15', hours: 4.5, note: 'Implemented refresh token rotation & reuse detection' },
-      { id: 'tl-2', taskId: 'CORE-102', memberId: 'usr-3', date: '2026-12-15', hours: 3.5, note: 'Added RBAC middleware unit tests' },
-      { id: 'tl-3', taskId: 'MOB-202', memberId: 'usr-3', date: '2026-12-14', hours: 4.0, note: 'Built offline mutation queue' },
-      { id: 'tl-4', taskId: 'DATA-301', memberId: 'usr-4', date: '2026-12-15', hours: 3.0, note: 'Modeled velocity & burn-rate fact tables' },
-      { id: 'tl-5', taskId: 'MOB-203', memberId: 'usr-6', date: '2026-12-15', hours: 2.0, note: 'Drafted test plan and fixtures' }
-    ],
-    activities: [
-      { id: 'act-1', actorId: 'usr-3', action: 'moved', target: 'CORE-102', detail: 'to Review', timestamp: '2026-12-16 09:45' },
-      { id: 'act-2', actorId: 'usr-5', action: 'flagged', target: 'SEC-401', detail: 'as Blocked (waiting on IdP metadata)', timestamp: '2026-12-15 16:42' },
-      { id: 'act-3', actorId: 'usr-1', action: 'logged', target: 'CORE-101', detail: '4.5h on OAuth2 PKCE', timestamp: '2026-12-15 15:10' },
-      { id: 'act-4', actorId: 'usr-2', action: 'completed', target: 'MOB-201', detail: 'Design System Component Kit', timestamp: '2026-12-13 18:00' }
-    ],
-    ecrs: [
-      {
-        id: 'ECR-101',
-        projectId: 'prj-1',
-        title: 'Switch JWT Signing from HS256 to RS256 Asymmetric Keys',
-        reason: 'Enterprise tenants require public-key verification without sharing signing secrets.',
-        impact: 'Medium — Requires JWKS endpoint and key rotation job (+12h dev effort).',
-        priority: 'High',
-        status: 'Approved',
-        requesterId: 'usr-5',
-        reviewerId: 'usr-1',
-        targetDate: '2026-12-22',
-        createdAt: '2026-12-11'
-      },
-      {
-        id: 'ECR-102',
-        projectId: 'prj-2',
-        title: 'Add Biometric FaceID/TouchID Unlock for Offline Mode',
-        reason: 'Field technicians requested faster re-authentication in low-connectivity zones.',
-        impact: 'Low — Uses native secure enclave wrapper (+8h mobile effort).',
-        priority: 'Medium',
-        status: 'Under Review',
-        requesterId: 'usr-2',
-        reviewerId: 'usr-1',
-        targetDate: '2026-12-28',
-        createdAt: '2026-12-14'
-      }
-    ],
-    ecns: [
-      {
-        id: 'ECN-201',
-        projectId: 'prj-1',
-        linkedEcrId: 'ECR-101',
-        title: 'Deploy JWKS Endpoint & RS256 Token Issuer v3.1',
-        affectedItems: 'Auth Service, API Gateway, Tenant SDK v3',
-        changeSummary: 'Roll out RS256 token signing with 30-day overlapping JWKS public key rotation.',
-        status: 'In Implementation',
-        priority: 'High',
-        ownerId: 'usr-1',
-        approverId: 'usr-5',
-        effectiveDate: '2026-12-23',
-        createdAt: '2026-12-12'
-      }
-    ]
+    theme:'light', currentUserId:'', selectedProjectId:'all', activeView:'dashboard',
+    projects:[], members:[], tasks:[], sprints:[], timeLogs:[], activities:[], ecrs:[], ecns:[]
   };
-
-  let state = loadState();
+  const DATA_KEYS = ['projects','members','tasks','sprints','timeLogs','activities','ecrs','ecns'];
+  let state = structuredClone(DEFAULT_STATE);
+  let baseline = {};
+  let sessionUserId = '';
+  let connected = false;
+  let saving = false;
+  let syncTimer = null;
+  let lastError = '';
   const listeners = new Set();
 
-  function loadState() {
+  function notify() { listeners.forEach(fn => fn(state)); }
+  function status(connectedNow, message) {
+    connected = connectedNow;
+    const text = document.getElementById('db-status-text');
+    const dot = document.getElementById('db-status-dot');
+    if (text) text.textContent = message;
+    if (dot) dot.style.background = connectedNow ? 'var(--success)' : 'var(--warning)';
+  }
+  function stripSecret(record) {
+    const copy = {...record};
+    delete copy.passwordHash;
+    delete copy.password;
+    return copy;
+  }
+  function exportData(s) {
+    return Object.fromEntries(DATA_KEYS.map(k => [k,(s[k] || []).map(x=>stripSecret(x))]));
+  }
+  function collectionMap(arr) { return new Map((arr||[]).map(x=>[x.id,x])); }
+  function computeChanges() {
+    const changes = [];
+    DATA_KEYS.forEach(name => {
+      const previous = collectionMap(baseline[name]);
+      const next = collectionMap(state[name]);
+      next.forEach((item,id) => {
+        const old = previous.get(id);
+        if (!old || JSON.stringify(stripSecret(item)) !== JSON.stringify(stripSecret(old))) {
+          changes.push({collection:name,action:'upsert',id,record:item,expectedVersion:old?._version || 0});
+        }
+      });
+      previous.forEach((old,id) => { if(!next.has(id)) changes.push({collection:name,action:'delete',id,expectedVersion:old._version||0}); });
+    });
+    return changes;
+  }
+  async function request(url,options) {
+    const res = await fetch(url, { credentials:'same-origin', cache:'no-store', ...options });
+    const json = await res.json().catch(()=>({}));
+    if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
+    return json;
+  }
+  function applyRemote(data) {
+    const prefs = { theme:state.theme, activeView:state.activeView, selectedProjectId:state.selectedProjectId };
+    DATA_KEYS.forEach(k => state[k] = data[k] || []);
+    baseline = exportData(state);
+    Object.assign(state,prefs);
+    if (!state.projects.some(p=>p.id===state.selectedProjectId)) state.selectedProjectId='all';
+    if (sessionUserId) state.currentUserId=sessionUserId;
+    notify();
+  }
+  async function refreshFromDB() {
+    if (saving || computeChanges().length) return;
+    const {data} = await request('/api/state');
+    applyRemote(data);
+    status(true,'MongoDB Connected');
+  }
+  async function syncChanges() {
+    if (saving || !sessionUserId) return;
+    const changes = computeChanges();
+    if (!changes.length) return;
+    saving = true;
+    status(false,'Saving to MongoDB...');
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && Array.isArray(parsed.projects) && Array.isArray(parsed.tasks)) {
-          if (!Array.isArray(parsed.ecrs)) parsed.ecrs = structuredClone(DEFAULT_STATE.ecrs);
-          if (!Array.isArray(parsed.ecns)) parsed.ecns = structuredClone(DEFAULT_STATE.ecns);
-          ensureMemberCredentials(parsed.members);
-          return parsed;
+      // Send record changes, not the complete workspace. No private view state is sent.
+      const {applied} = await request('/api/changes',{ method:'POST',headers:{'Content-Type':'application/json'}, body:JSON.stringify({changes}) });
+      for (const result of applied) {
+        const arr=baseline[result.collection] || (baseline[result.collection]=[]);
+        const ix=arr.findIndex(x=>x.id===result.id);
+        if(result.action==='delete') {if(ix!==-1) arr.splice(ix,1);}
+        else {
+          const sent=changes.find(x=>x.collection===result.collection && x.id===result.id);
+          const doc={...stripSecret(sent.record),_version:result.version};
+          if(ix===-1) arr.push(doc); else arr[ix]=doc;
+          const live=state[result.collection].find(x=>x.id===result.id);
+          if(live) {live._version=result.version;delete live.password;delete live.passwordHash;}
         }
       }
-    } catch (e) {
-      console.warn('Failed to load state, using defaults:', e);
-    }
-    return structuredClone(DEFAULT_STATE);
-  }
-
-  let dbConnected = false;
-  let syncTimer = null;
-
-  function setDbStatus(connected, label) {
-    dbConnected = connected;
-    const textEl = document.getElementById('db-status-text');
-    const dotEl = document.getElementById('db-status-dot');
-    if (textEl) textEl.textContent = label;
-    if (dotEl) dotEl.style.background = connected ? 'var(--success)' : 'var(--warning)';
-  }
-
-  async function pushStateToServer() {
-    if (!window.location.protocol.startsWith('http')) return;
-    try {
-      const res = await fetch('/api/state', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(state)
-      });
-      if (res.ok) {
-        setDbStatus(true, 'DB Saved (Disk)');
-      } else {
-        setDbStatus(false, 'DB Sync Error');
-      }
-    } catch (e) {
-      setDbStatus(false, 'LocalStore Only');
+      lastError='';
+      status(true,'MongoDB Saved');
+    } catch(e) {
+      lastError=e.message;
+      status(false,'Not saved: '+e.message);
+      console.error('MongoDB save failed:',e);
+      if(window.UI?.toast) window.UI.toast('Database save failed: '+e.message);
+    } finally {
+      saving=false;
+      if(!lastError && computeChanges().length) scheduleSync();
     }
   }
-
-  function scheduleServerSync() {
-    if (!window.location.protocol.startsWith('http')) return;
-    if (syncTimer) clearTimeout(syncTimer);
-    syncTimer = setTimeout(pushStateToServer, 200);
+  function scheduleSync() {
+    clearTimeout(syncTimer);
+    syncTimer=setTimeout(syncChanges,350);
   }
-
-  async function initServerDB() {
-    if (!window.location.protocol.startsWith('http')) {
-      setDbStatus(false, 'LocalStore Only');
-      return;
-    }
-    try {
-      const res = await fetch('/api/state', { cache: 'no-store' });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const data = await res.json();
-      if (data && data.empty) {
-        await pushStateToServer();
-      } else if (data && Array.isArray(data.projects) && Array.isArray(data.tasks)) {
-        if (!Array.isArray(data.ecrs)) data.ecrs = structuredClone(DEFAULT_STATE.ecrs);
-        if (!Array.isArray(data.ecns)) data.ecns = structuredClone(DEFAULT_STATE.ecns);
-        ensureMemberCredentials(data.members);
-        state = data;
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        } catch (e) {}
-        setDbStatus(true, 'DB Connected (Disk)');
-        listeners.forEach((fn) => fn(state));
-      } else {
-        await pushStateToServer();
-      }
-    } catch (e) {
-      setDbStatus(false, 'LocalStore Only');
-    }
-  }
-
   function saveState() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch (e) {
-      console.warn('Failed to save state:', e);
-    }
-    scheduleServerSync();
-    listeners.forEach((fn) => fn(state));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({theme:state.theme,activeView:state.activeView,selectedProjectId:state.selectedProjectId}));
+    } catch (_) {}
+    if(sessionUserId && computeChanges().length) scheduleSync();
+    notify();
   }
-
-  if (typeof document !== 'undefined') {
-    document.addEventListener('DOMContentLoaded', initServerDB);
+  async function initialize() {
+    try {
+      const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}');
+      for(const key of ['theme','activeView','selectedProjectId']) if(saved[key]) state[key]=saved[key];
+    } catch (_) {}
+    try {
+      const session=await request('/api/session');
+      sessionUserId=session.member.id;
+      state.currentUserId=sessionUserId;
+      const {data}=await request('/api/state');
+      applyRemote(data);
+      status(true,'MongoDB Connected');
+    } catch(e) {
+      sessionUserId='';
+      status(false,'Sign in for MongoDB');
+    }
+    notify();
+    setInterval(()=>{if(sessionUserId && !saving && !computeChanges().length) refreshFromDB().catch(e=>status(false,'Sync error'));},15000);
   }
 
   function uid(prefix) {
@@ -588,34 +184,26 @@
       state.currentUserId = userId;
       saveState();
     },
-    getSessionUserId: () => {
+    getSessionUserId: () => sessionUserId,
+    initialize,
+    authenticate: async (username,password) => {
       try {
-        return sessionStorage.getItem(SESSION_KEY) || '';
-      } catch (e) {
-        return '';
-      }
+        const {member}=await request('/api/login', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password})});
+        sessionUserId=member.id;
+        state.currentUserId=member.id;
+        const {data}=await request('/api/state');
+        applyRemote(data);
+        status(true,'MongoDB Connected');
+        return {ok:true,member};
+      } catch(e) { return {ok:false,error:e.message}; }
     },
-    authenticate: (username, password) => {
-      const uname = String(username || '').trim().toLowerCase();
-      const pwd = String(password || '');
-      const member = state.members.find(
-        (m) => (m.username || '').toLowerCase() === uname && m.password === pwd
-      );
-      if (!member) {
-        return { ok: false, error: 'Invalid username or password.' };
-      }
-      state.currentUserId = member.id;
-      try {
-        sessionStorage.setItem(SESSION_KEY, member.id);
-      } catch (e) {}
-      logActivity(member.id, 'signed in', member.name, `(${member.accessLevel})`);
-      saveState();
-      return { ok: true, member };
-    },
-    logout: () => {
-      try {
-        sessionStorage.removeItem(SESSION_KEY);
-      } catch (e) {}
+    logout: async () => {
+      try {await request('/api/logout',{method:'POST'});} catch(e) {console.error(e);}
+      sessionUserId='';
+      DATA_KEYS.forEach(k=>state[k]=[]);
+      baseline=exportData(state);
+      notify();
+      status(false,'Signed out');
     },
     getMember: (id) => state.members.find((m) => m.id === id) || null,
     getProject: (id) => state.projects.find((p) => p.id === id) || null,
@@ -731,7 +319,7 @@
       const newMember = {
         id: uid('usr'),
         username: (member.username || member.name.split(/\s+/)[0]).toLowerCase().replace(/[^a-z0-9_]/g, ''),
-        password: member.password || 'password123',
+        password: member.password || '',
         name: member.name,
         email: member.email,
         role: member.role || 'Team Member',
@@ -752,6 +340,7 @@
     updateMember: (id, patch) => {
       const idx = state.members.findIndex((m) => m.id === id);
       if (idx === -1) return null;
+      if (!patch.password) delete patch.password;
       state.members[idx] = { ...state.members[idx], ...patch };
       logActivity(state.currentUserId, 'updated member', state.members[idx].name, state.members[idx].role);
       saveState();
@@ -981,6 +570,7 @@
       return { created, updated };
     },
     importJSON: (jsonStr) => {
+      throw new Error('Bulk workspace restore disabled for MongoDB safety. Use the migration script for initial data.');
       const parsed = JSON.parse(jsonStr);
       if (!parsed || !Array.isArray(parsed.projects) || !Array.isArray(parsed.tasks) || !Array.isArray(parsed.members)) {
         throw new Error('Invalid TeamFlow backup file.');
@@ -988,9 +578,6 @@
       state = parsed;
       saveState();
     },
-    resetDemo: () => {
-      state = structuredClone(DEFAULT_STATE);
-      saveState();
-    }
+    resetDemo: () => { throw new Error('Demo reset disabled to protect shared MongoDB data.'); }
   };
 })();

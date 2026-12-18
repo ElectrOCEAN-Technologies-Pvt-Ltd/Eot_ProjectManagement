@@ -92,7 +92,7 @@
         const uname = btn.getAttribute('data-demo-uname');
         const member = state.members.find((m) => m.username === uname);
         document.getElementById('login-username').value = uname;
-        document.getElementById('login-password').value = member?.password || 'password123';
+        document.getElementById('login-password').value = '';
         document.getElementById('login-error').classList.add('hidden');
       };
     });
@@ -129,12 +129,12 @@
   }
 
   function init() {
-    document.getElementById('login-form').onsubmit = (e) => {
+    document.getElementById('login-form').onsubmit = async (e) => {
       e.preventDefault();
       const uname = document.getElementById('login-username').value;
       const pwd = document.getElementById('login-password').value;
       const errEl = document.getElementById('login-error');
-      const res = PMStore.authenticate(uname, pwd);
+      const res = await PMStore.authenticate(uname, pwd);
       if (!res.ok) {
         errEl.textContent = res.error;
         errEl.classList.remove('hidden');
@@ -144,8 +144,8 @@
       UI.toast(`Welcome back, ${res.member.name}`);
     };
 
-    document.getElementById('logout-btn').onclick = () => {
-      PMStore.logout();
+    document.getElementById('logout-btn').onclick = async () => {
+      await PMStore.logout();
       document.getElementById('login-form').reset();
       renderAuthGate(PMStore.getState());
       UI.toast('Signed out');
@@ -177,6 +177,7 @@
 
     PMStore.subscribe(renderAll);
     renderAll(PMStore.getState());
+    PMStore.initialize();
   }
 
   document.addEventListener('DOMContentLoaded', init);

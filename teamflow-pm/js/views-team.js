@@ -29,13 +29,13 @@
         </div>
         <div class="gantt-wrap">
           ${tasks.map((t) => {
-            const proj = PMStore.getProject(t.projectId);
-            const s = new Date(t.startDate).getTime();
-            const e = Math.max(new Date(t.dueDate).getTime(), s + 86400000);
-            const leftPct = Math.max(0, ((s - minT) / span) * 100);
-            const widthPct = Math.max(4, ((e - s) / span) * 100);
-            const color = proj?.color || '#4f46e5';
-            return `
+      const proj = PMStore.getProject(t.projectId);
+      const s = new Date(t.startDate).getTime();
+      const e = Math.max(new Date(t.dueDate).getTime(), s + 86400000);
+      const leftPct = Math.max(0, ((s - minT) / span) * 100);
+      const widthPct = Math.max(4, ((e - s) / span) * 100);
+      const color = proj?.color || '#4f46e5';
+      return `
               <div class="gantt-row">
                 <div style="min-width:0">
                   <div style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${UI.esc(t.id)} — ${UI.esc(t.title)}</div>
@@ -48,7 +48,7 @@
                 </div>
               </div>
             `;
-          }).join('')}
+    }).join('')}
         </div>
       </div>
     `;
@@ -60,6 +60,13 @@
   }
 
   function openMemberModal(memberId = null) {
+    const state = PMStore.getState();
+    const currentUser = PMStore.getMember(state.currentUserId);
+
+    if (currentUser?.accessLevel !== 'Admin') {
+      UI.toast('Only Admin can manage member accounts');
+      return;
+    }
     const member = memberId ? PMStore.getMember(memberId) : null;
     const isEdit = Boolean(member);
 
@@ -78,8 +85,15 @@
           <input name="username" class="input" required value="${UI.esc(member?.username || '')}" placeholder="e.g. siddharth" />
         </div>
         <div class="form-field">
-          <label>Login Password</label>
-          <input name="password" type="password" class="input" required value="${UI.esc(member?.password || 'password123')}" placeholder="Set password" />
+          <label>${isEdit ? 'Set / Reset Password' : 'Create Login Password'}</label>
+<input
+  name="password"
+  type="password"
+  class="input"
+  ${isEdit ? '' : 'required minlength="8"'}
+  placeholder="${isEdit ? 'Enter new password (optional)' : 'Set password (8+ characters)'}"
+/>
+          <input name="password" type="password" class="input" ${isEdit ? '' : 'required minlength="8"'} value="" placeholder="${isEdit ? 'Leave blank to keep existing password' : 'Set a password (8+ characters)'}" />
         </div>
         <div class="form-field">
           <label>Job Title / Role</label>
@@ -134,7 +148,7 @@
           name: fd.get('name').trim(),
           email: fd.get('email').trim(),
           username: fd.get('username').trim().toLowerCase().replace(/[^a-z0-9_]/g, ''),
-          password: fd.get('password'),
+          // password: fd.get('password'),
           role: fd.get('role').trim(),
           department: fd.get('department'),
           accessLevel: fd.get('accessLevel'),
@@ -143,6 +157,16 @@
           hourlyRate: Number(fd.get('hourlyRate')) || 75,
           skills: fd.get('skills').split(',').map((s) => s.trim()).filter(Boolean)
         };
+        const newPassword = fd.get('password');
+
+        if (newPassword) {
+          if (newPassword.length < 8 || newPassword.length > 128) {
+            UI.toast('Password must contain 8–128 characters');
+            return;
+          }
+
+          payload.password = newPassword;
+        }
         if (isEdit) {
           PMStore.updateMember(member.id, payload);
           UI.toast(`Updated ${payload.name}`);
@@ -166,6 +190,8 @@
   }
 
   function renderTeam(container, state, searchQuery) {
+    const currentUser = PMStore.getMember(state.currentUserId);
+    const isAdmin = currentUser?.accessLevel === 'Admin';
     const q = (searchQuery || '').trim().toLowerCase();
     const members = state.members.filter((m) => {
       if (!q) return true;
@@ -175,15 +201,19 @@
     container.innerHTML = `
       <div class="flex justify-between items-center">
         <span class="muted">${members.length} team members • Capacity &amp; workload balance</span>
-        <button class="btn btn-primary btn-sm" id="add-member-btn">+ Add Team Member</button>
+        ${isAdmin ? `
+  <button class="btn btn-primary btn-sm" id="add-member-btn">
+    + Add Team Member
+  </button>
+` : ''}
       </div>
       <div class="grid-3">
         ${members.map((m) => {
-          const openTasks = state.tasks.filter((t) => t.assigneeId === m.id && t.status !== 'Done');
-          const remainingHours = openTasks.reduce((sum, t) => sum + Math.max(0, (t.estimatedHours || 0) - (t.loggedHours || 0)), 0);
-          const utilPct = m.capacityHoursPerWeek ? Math.round((remainingHours / m.capacityHoursPerWeek) * 100) : 0;
-          const barColor = utilPct > 95 ? 'var(--danger)' : utilPct > 75 ? 'var(--warning)' : 'var(--success)';
-          return `
+      const openTasks = state.tasks.filter((t) => t.assigneeId === m.id && t.status !== 'Done');
+      const remainingHours = openTasks.reduce((sum, t) => sum + Math.max(0, (t.estimatedHours || 0) - (t.loggedHours || 0)), 0);
+      const utilPct = m.capacityHoursPerWeek ? Math.round((remainingHours / m.capacityHoursPerWeek) * 100) : 0;
+      const barColor = utilPct > 95 ? 'var(--danger)' : utilPct > 75 ? 'var(--warning)' : 'var(--success)';
+      return `
             <div class="card" style="display:flex;flex-direction:column;gap:12px">
               <div class="flex justify-between items-center">
                 <div class="flex items-center gap-3">
@@ -211,18 +241,31 @@
               </div>
               <div class="flex justify-between items-center" style="margin-top:auto;padding-top:8px;border-top:1px solid var(--border)">
                 <span class="muted">\$${m.hourlyRate}/hr</span>
-                <button class="btn btn-outline btn-sm" data-edit-member="${UI.esc(m.id)}">Manage</button>
+                ${isAdmin ? `
+  <button class="btn btn-outline btn-sm"
+    data-edit-member="${UI.esc(m.id)}">
+    Manage
+  </button>
+` : ''}
               </div>
             </div>
           `;
-        }).join('')}
+    }).join('')}
       </div>
     `;
 
-    container.querySelector('#add-member-btn').onclick = () => openMemberModal();
-    container.querySelectorAll('[data-edit-member]').forEach((btn) => {
-      btn.onclick = () => openMemberModal(btn.getAttribute('data-edit-member'));
-    });
+    if (isAdmin) {
+      container.querySelector('#add-member-btn').onclick =
+        () => openMemberModal();
+
+      container.querySelectorAll('[data-edit-member]').forEach((btn) => {
+        btn.onclick = () =>
+          openMemberModal(btn.getAttribute('data-edit-member'));
+      });
+    }
+    // container.querySelectorAll('[data-edit-member]').forEach((btn) => {
+    //   btn.onclick = () => openMemberModal(btn.getAttribute('data-edit-member'));
+    // });
   }
 
   function renderTimeTracking(container, state) {
@@ -283,9 +326,9 @@
             </thead>
             <tbody>
               ${state.timeLogs.map((l) => {
-                const m = PMStore.getMember(l.memberId);
-                const t = PMStore.getTask(l.taskId);
-                return `
+      const m = PMStore.getMember(l.memberId);
+      const t = PMStore.getTask(l.taskId);
+      return `
                   <tr>
                     <td>${UI.esc(l.date)}</td>
                     <td>${UI.esc(m?.name || 'Unknown')}</td>
@@ -294,7 +337,7 @@
                     <td class="muted">${UI.esc(l.note)}</td>
                   </tr>
                 `;
-              }).join('')}
+    }).join('')}
             </tbody>
           </table>
         </div>
@@ -347,9 +390,9 @@
           <div class="card-header"><h2 class="card-title">Tasks by Status</h2></div>
           <div style="display:flex;flex-direction:column;gap:12px">
             ${statuses.map((st) => {
-              const count = state.tasks.filter((t) => t.status === st).length;
-              const pct = Math.round((count / totalTasks) * 100);
-              return `
+      const count = state.tasks.filter((t) => t.status === st).length;
+      const pct = Math.round((count / totalTasks) * 100);
+      return `
                 <div>
                   <div class="flex justify-between muted" style="margin-bottom:4px">
                     <span>${st}</span>
@@ -358,7 +401,7 @@
                   <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
                 </div>
               `;
-            }).join('')}
+    }).join('')}
           </div>
         </div>
 
@@ -366,10 +409,10 @@
           <div class="card-header"><h2 class="card-title">Tasks by Priority</h2></div>
           <div style="display:flex;flex-direction:column;gap:12px">
             ${priorities.map((pr) => {
-              const count = state.tasks.filter((t) => t.priority === pr).length;
-              const pct = Math.round((count / totalTasks) * 100);
-              const color = pr === 'Critical' ? 'var(--danger)' : pr === 'High' ? 'var(--warning)' : 'var(--info)';
-              return `
+      const count = state.tasks.filter((t) => t.priority === pr).length;
+      const pct = Math.round((count / totalTasks) * 100);
+      const color = pr === 'Critical' ? 'var(--danger)' : pr === 'High' ? 'var(--warning)' : 'var(--info)';
+      return `
                 <div>
                   <div class="flex justify-between muted" style="margin-bottom:4px">
                     <span>${pr}</span>
@@ -378,7 +421,7 @@
                   <div class="progress-track"><div class="progress-fill" style="width:${pct}%;background:${color}"></div></div>
                 </div>
               `;
-            }).join('')}
+    }).join('')}
           </div>
         </div>
       </div>
@@ -432,8 +475,7 @@
     };
 
     container.querySelector('#reset-demo-btn').onclick = () => {
-      PMStore.resetDemo();
-      UI.toast('Workspace reset to demo data');
+      try { PMStore.resetDemo(); } catch (err) { UI.toast(err.message); }
     };
   }
 
@@ -720,9 +762,9 @@
             </thead>
             <tbody>
               ${ecrs.map((e) => {
-                const proj = PMStore.getProject(e.projectId);
-                const req = PMStore.getMember(e.requesterId);
-                return `
+      const proj = PMStore.getProject(e.projectId);
+      const req = PMStore.getMember(e.requesterId);
+      return `
                   <tr>
                     <td><strong>${UI.esc(e.id)}</strong></td>
                     <td>
@@ -746,7 +788,7 @@
                     </td>
                   </tr>
                 `;
-              }).join('') || '<tr><td colspan="8" class="muted">No ECRs found. Click "+ New ECR" to create one.</td></tr>'}
+    }).join('') || '<tr><td colspan="8" class="muted">No ECRs found. Click "+ New ECR" to create one.</td></tr>'}
             </tbody>
           </table>
         </div>
@@ -777,8 +819,8 @@
             </thead>
             <tbody>
               ${ecns.map((e) => {
-                const owner = PMStore.getMember(e.ownerId);
-                return `
+      const owner = PMStore.getMember(e.ownerId);
+      return `
                   <tr class="${e.status === 'Released' || e.status === 'Closed' ? 'task-row-done' : ''}">
                     <td><strong>${UI.esc(e.id)}</strong></td>
                     <td>
@@ -799,7 +841,7 @@
                     </td>
                   </tr>
                 `;
-              }).join('') || '<tr><td colspan="8" class="muted">No ECNs found. Click "+ New ECN" to create one.</td></tr>'}
+    }).join('') || '<tr><td colspan="8" class="muted">No ECNs found. Click "+ New ECN" to create one.</td></tr>'}
             </tbody>
           </table>
         </div>
