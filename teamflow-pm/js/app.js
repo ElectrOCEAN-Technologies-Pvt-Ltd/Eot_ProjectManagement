@@ -17,6 +17,129 @@
 
   let searchQuery = '';
 
+  let notifications = [];
+  let notificationRequestInProgress = false;
+  let notificationOwnerId = null;
+
+  function renderNotifications() {
+    const list = document.getElementById("notification-list");
+    const count = document.getElementById("notification-count");
+
+    if (!list || !count) return;
+
+    const unread = notifications.filter(n => !n.isRead).length;
+
+    count.textContent = unread > 99 ? "99+" : String(unread);
+    count.classList.toggle("hidden", unread === 0);
+
+    if (!notifications.length) {
+      list.innerHTML =
+        '<p class="muted" style="padding:12px">No notifications yet.</p>';
+      return;
+    }
+
+    list.innerHTML = notifications.map(n => `
+    <button type="button"
+            class="notification-item ${n.isRead ? "" : "unread"}"
+            data-notification-id="${UI.esc(n.id)}">
+      <strong>${UI.esc(n.title)}</strong>
+      <div>${UI.esc(n.message)}</div>
+      <small>${UI.esc(
+      new Date(n.createdAt).toLocaleString()
+    )}</small>
+    </button>
+  `).join("");
+
+    list.querySelectorAll("[data-notification-id]").forEach(btn => {
+      btn.onclick = async () => {
+        const id = btn.getAttribute("data-notification-id");
+        const notification = notifications.find(n => n.id === id);
+
+        if (!notification) return;
+
+        try {
+          const response = await fetch("/api/notifications", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "markRead",
+              notificationId: id
+            })
+          });
+
+          if (!response.ok) throw new Error("Mark as read failed");
+
+          notification.isRead = true;
+          renderNotifications();
+        } catch (error) {
+          console.error("Notification update failed:", error);
+          UI.toast("Could not mark notification as read");
+          return;
+        }
+
+        document.getElementById("notification-panel")
+          .classList.add("hidden");
+
+        document.getElementById("notification-btn")
+          .setAttribute("aria-expanded", "false");
+
+        if (notification.taskId &&
+          PMStore.getTask(notification.taskId)) {
+          UI.openTaskModal(notification.taskId);
+        } else {
+          UI.toast("Task is no longer available");
+        }
+      };
+    });
+  }
+
+  async function loadNotifications() {
+    const userId = PMStore.getSessionUserId();
+
+    if (!userId || notificationRequestInProgress) return;
+
+    notificationRequestInProgress = true;
+
+    try {
+      const response = await fetch("/api/notifications", {
+        credentials: "same-origin",
+        cache: "no-store"
+      });
+
+      if (!response.ok) {
+        throw new Error(`Notification API: ${response.status}`);
+      }
+
+      const data = await response.json();
+
+      // Prevent a previous user's result appearing after logout.
+      if (PMStore.getSessionUserId() !== userId) return;
+
+      notifications = data.notifications || [];
+      notificationOwnerId = userId;
+      renderNotifications();
+
+    } catch (error) {
+      console.error("Notification loading failed:", error);
+    } finally {
+      notificationRequestInProgress = false;
+    }
+  }
+
+  function resetNotifications() {
+    notifications = [];
+    notificationOwnerId = null;
+    renderNotifications();
+
+    document.getElementById("notification-panel")
+      .classList.add("hidden");
+
+    document.getElementById("notification-btn")
+      .setAttribute("aria-expanded", "false");
+  }
+
+
   function renderNav(state) {
     const nav = document.getElementById('sidebar-nav');
     const openTaskCount = state.tasks.filter((t) => t.status !== 'Done').length;
@@ -142,10 +265,12 @@
       }
       errEl.classList.add('hidden');
       UI.toast(`Welcome back, ${res.member.name}`);
+      loadNotifications();
     };
 
     document.getElementById('logout-btn').onclick = async () => {
       await PMStore.logout();
+      resetNotifications();
       document.getElementById('login-form').reset();
       renderAuthGate(PMStore.getState());
       UI.toast('Signed out');
@@ -157,6 +282,50 @@
     document.getElementById('mobile-menu-btn').onclick = () => {
       document.getElementById('sidebar').classList.toggle('open');
     };
+
+    document.getElementById("notification-btn").onclick = () => {
+      const panel = document.getElementById("notification-panel");
+      const button = document.getElementById("notification-btn");
+
+      panel.classList.toggle("hidden");
+
+      const isOpen = !panel.classList.contains("hidden");
+      button.setAttribute("aria-expanded", String(isOpen));
+
+      if (isOpen) loadNotifications();
+    };
+
+    document.getElementById("mark-all-read-btn").onclick = async () => {
+      try {
+        const response = await fetch("/api/notifications", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "markAllRead" })
+        });
+
+        if (!response.ok) throw new Error("Could not mark all read");
+
+        notifications.forEach(n => n.isRead = true);
+        renderNotifications();
+
+      } catch (error) {
+        console.error(error);
+        UI.toast("Could not update notifications");
+      }
+    };
+
+    document.addEventListener("click", (e) => {
+      const wrapper = document.querySelector(".notification-wrapper");
+
+      if (wrapper && !wrapper.contains(e.target)) {
+        document.getElementById("notification-panel")
+          .classList.add("hidden");
+        document.getElementById("notification-btn")
+          .setAttribute("aria-expanded", "false");
+      }
+    });
+
     document.getElementById('theme-toggle-btn').onclick = () => {
       const cur = PMStore.getState().theme;
       PMStore.setTheme(cur === 'dark' ? 'light' : 'dark');
@@ -177,7 +346,26 @@
 
     PMStore.subscribe(renderAll);
     renderAll(PMStore.getState());
-    PMStore.initialize();
+
+    PMStore.initialize().then(() => {
+      loadNotifications();
+    });
+
+    // Check for new notifications every 10 seconds.
+    setInterval(() => {
+      const userId = PMStore.getSessionUserId();
+
+      if (!userId) return;
+
+      if (notificationOwnerId &&
+        notificationOwnerId !== userId) {
+        resetNotifications();
+      }
+
+      if (!document.hidden) {
+        loadNotifications();
+      }
+    }, 10000);
   }
 
   document.addEventListener('DOMContentLoaded', init);

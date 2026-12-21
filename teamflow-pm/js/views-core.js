@@ -279,8 +279,30 @@
     });
   }
 
+  // Task List filters are view-only preferences, not database records.
+  // Backend task visibility is still enforced by api/state.js.
+  const taskFilters = { userId: null, scope: 'mine', assignee: 'all', status: 'all' };
+
   function renderTaskList(container, state, searchQuery) {
-    const tasks = getFilteredTasks(state, searchQuery);
+    const user = PMStore.getMember(state.currentUserId);
+    const canSeeTeam = ['Admin', 'Manager', 'Member'].includes(user?.accessLevel);
+    const canManageAll = ['Admin', 'Manager'].includes(user?.accessLevel);
+    const canEditTasks = user?.accessLevel !== 'Viewer';
+    if (taskFilters.userId !== state.currentUserId) {
+      taskFilters.userId = state.currentUserId;
+      taskFilters.scope = 'mine';
+      taskFilters.assignee = 'all';
+      taskFilters.status = 'all';
+    }
+    if (!canSeeTeam) taskFilters.scope = 'mine';
+
+    const tasks = getFilteredTasks(state, searchQuery).filter(t => {
+      if (taskFilters.scope === 'mine' && t.assigneeId !== state.currentUserId) return false;
+      if (taskFilters.scope === 'team' && taskFilters.assignee !== 'all' &&
+          t.assigneeId !== taskFilters.assignee) return false;
+      if (taskFilters.status !== 'all' && t.status !== taskFilters.status) return false;
+      return true;
+    });
     const statuses = ['To Do', 'In Progress', 'Review', 'Blocked', 'Done'];
     const priorities = ['Low', 'Medium', 'High', 'Critical'];
 
@@ -288,7 +310,7 @@
       <div class="card">
         <div class="card-header">
           <div>
-            <h2 class="card-title">All Tasks (${tasks.length})</h2>
+            <h2 class="card-title">${taskFilters.scope === 'mine' ? 'My Tasks' : taskFilters.scope === 'team' ? 'Team Tasks' : 'All Tasks'} (${tasks.length})</h2>
             <p class="muted">Click any field below to edit inline — changes save automatically</p>
           </div>
           <div class="flex gap-2" style="flex-wrap:wrap">
@@ -301,6 +323,33 @@
             <button class="btn btn-outline btn-sm" id="export-tasks-csv">Export CSV</button>
             <button class="btn btn-primary btn-sm" id="list-add-task">+ New Task</button>
           </div>
+        </div>
+        <div class="flex gap-2" style="flex-wrap:wrap;align-items:end;padding:12px 0;margin-top:8px;border-top:1px solid var(--border)">
+          <label style="display:flex;flex-direction:column;gap:5px;font-size:12px">
+            Task View
+            <select class="top-select" id="task-scope-filter">
+              <option value="mine" ${taskFilters.scope === 'mine' ? 'selected' : ''}>My Tasks</option>
+              ${canSeeTeam ? `<option value="team" ${taskFilters.scope === 'team' ? 'selected' : ''}>Team Tasks</option>
+              <option value="all" ${taskFilters.scope === 'all' ? 'selected' : ''}>All Tasks</option>` : ''}
+            </select>
+          </label>
+          ${canSeeTeam && taskFilters.scope === 'team' ? `
+            <label style="display:flex;flex-direction:column;gap:5px;font-size:12px">
+              Team Member
+              <select class="top-select" id="task-assignee-filter">
+                <option value="all">All Members</option>
+                ${state.members.map(m => `<option value="${UI.esc(m.id)}" ${taskFilters.assignee === m.id ? 'selected' : ''}>${UI.esc(m.name)}</option>`).join('')}
+                <option value="" ${taskFilters.assignee === '' ? 'selected' : ''}>Unassigned</option>
+              </select>
+            </label>` : ''}
+          <label style="display:flex;flex-direction:column;gap:5px;font-size:12px">
+            Status
+            <select class="top-select" id="task-status-filter">
+              <option value="all">All Statuses</option>
+              ${statuses.map(st => `<option value="${st}" ${taskFilters.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+            </select>
+          </label>
+          <span class="muted" style="margin-left:auto">Showing ${tasks.length} tasks</span>
         </div>
         <div class="table-wrap">
           <table>
@@ -376,7 +425,33 @@
       </div>
     `;
 
-    container.querySelector('#list-add-task').onclick = () => UI.openTaskModal();
+    container.querySelector('#task-scope-filter').onchange = e => {
+      taskFilters.scope = e.target.value;
+      taskFilters.assignee = 'all';
+      renderTaskList(container, state, searchQuery);
+    };
+    const memberFilter = container.querySelector('#task-assignee-filter');
+    if (memberFilter) memberFilter.onchange = e => {
+      taskFilters.assignee = e.target.value;
+      renderTaskList(container, state, searchQuery);
+    };
+    container.querySelector('#task-status-filter').onchange = e => {
+      taskFilters.status = e.target.value;
+      renderTaskList(container, state, searchQuery);
+    };
+    const addBtn = container.querySelector('#list-add-task');
+    if (canManageAll) addBtn.onclick = () => UI.openTaskModal();
+    else addBtn.remove();
+    if (!canManageAll) {
+      container.querySelector('label[title="Import .xlsx, .xls, or .csv"]')?.remove();
+    }
+    container.querySelectorAll('[data-inline-field]').forEach(el => {
+      const task = state.tasks.find(t => t.id === el.getAttribute('data-task-id'));
+      if (!canEditTasks || (user?.accessLevel === 'Member' && task?.assigneeId !== state.currentUserId)) {
+        el.disabled = true;
+        el.title = 'Only the assignee or Admin/Manager can edit this task';
+      }
+    });
     container.querySelectorAll('[data-open-task]').forEach((el) => {
       el.onclick = (e) => {
         e.preventDefault();
@@ -405,6 +480,7 @@
     });
 
     container.querySelectorAll('[data-delete-task]').forEach((btn) => {
+      if (!canManageAll) { btn.remove(); return; }
       btn.onclick = () => {
         const id = btn.getAttribute('data-delete-task');
         PMStore.deleteTask(id);

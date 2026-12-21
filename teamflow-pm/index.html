@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="light">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ElectrOCEAN — Project & Team Management</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
+
 <body>
   <!-- Login Screen -->
   <div id="login-screen" class="login-screen">
@@ -21,11 +23,13 @@
       <form id="login-form" class="login-form">
         <div class="form-field">
           <label for="login-username">Username</label>
-          <input id="login-username" name="username" class="input" placeholder="e.g. aarav" required autocomplete="username" />
+          <input id="login-username" name="username" class="input" placeholder="e.g. aarav" required
+            autocomplete="username" />
         </div>
         <div class="form-field">
           <label for="login-password">Password</label>
-          <input id="login-password" name="password" type="password" class="input" placeholder="Enter password" required autocomplete="current-password" />
+          <input id="login-password" name="password" type="password" class="input" placeholder="Enter password" required
+            autocomplete="current-password" />
         </div>
         <div id="login-error" class="login-error hidden">Invalid username or password.</div>
         <button type="submit" class="btn btn-primary" style="width:100%;margin-top:4px">Sign In</button>
@@ -47,13 +51,16 @@
           <span class="brand-name">ElectrOCEAN PM</span>
           <span class="brand-sub">Project &amp; Team Suite</span>
         </div>
-        <button id="sidebar-toggle-btn" class="icon-btn" title="Collapse Sidebar" aria-label="Collapse Sidebar">☰</button>
+        <button id="sidebar-toggle-btn" class="icon-btn" title="Collapse Sidebar"
+          aria-label="Collapse Sidebar">☰</button>
       </div>
 
       <div class="sidebar-user">
         <div class="avatar" id="current-user-avatar">AD</div>
         <div class="user-info">
-          <div id="current-user-name" style="font-weight:600;font-size:13px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Aarav Deshmukh</div>
+          <div id="current-user-name"
+            style="font-weight:600;font-size:13px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+            Aarav Deshmukh</div>
           <div class="user-meta-line" id="current-user-role">Engineering Manager • Admin</div>
         </div>
       </div>
@@ -80,7 +87,8 @@
         <div class="topbar-actions">
           <div class="search-box">
             <span class="search-icon">⌕</span>
-            <input id="global-search" type="search" class="search-input" placeholder="Search tasks, projects, people..." />
+            <input id="global-search" type="search" class="search-input"
+              placeholder="Search tasks, projects, people..." />
           </div>
 
           <select id="project-filter" class="top-select" title="Filter by Project">
@@ -89,7 +97,30 @@
 
           <button id="quick-task-btn" class="btn btn-primary btn-sm">+ New Task</button>
           <button id="quick-project-btn" class="btn btn-outline btn-sm">+ Project</button>
-          <button id="theme-toggle-btn" class="icon-btn" title="Toggle Dark/Light Theme" aria-label="Toggle Theme">◐</button>
+
+          <div class="notification-wrapper">
+            <button type="button" id="notification-btn" class="icon-btn" aria-label="Notifications"
+              aria-expanded="false" title="Notifications">
+              🔔
+              <span id="notification-count" class="notification-count hidden">0</span>
+            </button>
+
+            <div id="notification-panel" class="notification-panel hidden">
+              <div class="notification-header">
+                <strong>Notifications</strong>
+                <button type="button" id="mark-all-read-btn" class="btn btn-outline btn-sm">
+                  Mark all read
+                </button>
+              </div>
+
+              <div id="notification-list">
+                <p class="muted">No notifications yet.</p>
+              </div>
+            </div>
+          </div>
+
+          <button id="theme-toggle-btn" class="icon-btn" title="Toggle Dark/Light Theme"
+            aria-label="Toggle Theme">◐</button>
           <button id="logout-btn" class="btn btn-outline btn-sm" title="Sign Out">Sign Out</button>
         </div>
       </header>
@@ -121,4 +152,5 @@
   <script src="js/views-team.js"></script>
   <script src="js/app.js"></script>
 </body>
+
 </html>
