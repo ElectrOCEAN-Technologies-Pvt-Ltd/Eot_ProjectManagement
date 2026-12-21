@@ -28,12 +28,49 @@ module.exports = async (req, res) => {
       // and create their own activity entries. Team-wide mutations require Admin/Manager.
       if (user.accessLevel === 'Member') {
         const deny = msg => res.status(403).json({ error: msg, applied: result });
+
         if (collection === 'tasks') {
-          if (action !== 'upsert' || !current || current.assigneeId !== user.id ||
-            !record || record.assigneeId !== user.id ||
-            record.projectId !== current.projectId || record.reporterId !== current.reporterId)
-            return deny('Members can update only their own assigned tasks without reassigning them');
-        } else if (collection === 'timeLogs') {
+          if (action !== 'upsert' || !record) {
+            return deny('Members cannot delete tasks');
+          }
+
+          if (current) {
+            // Existing task: Member may update only their own task.
+            if (
+              current.assigneeId !== user.id ||
+              record.assigneeId !== user.id ||
+              record.projectId !== current.projectId ||
+              record.reporterId !== current.reporterId
+            ) {
+              return deny(
+                'Members can update only their assigned tasks without reassigning them'
+              );
+            }
+          } else {
+            // New task: Member may create only a task assigned to themselves.
+            if (
+              record.assigneeId !== user.id ||
+              record.reporterId !== user.id ||
+              typeof record.projectId !== 'string'
+            ) {
+              return deny(
+                'Members can create only tasks assigned to themselves'
+              );
+            }
+
+            const project = await db.collection('projects').findOne({
+              id: record.projectId
+            });
+
+            if (!project) {
+              return res.status(400).json({
+                error: 'Invalid project',
+                applied: result
+              });
+            }
+          }
+        }
+        else if (collection === 'timeLogs') {
           if (action === 'upsert' && (!record || record.memberId !== user.id))
             return deny('Members can only log their own time');
           if (current && current.memberId !== user.id)

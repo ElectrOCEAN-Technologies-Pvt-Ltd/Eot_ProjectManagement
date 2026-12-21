@@ -57,11 +57,11 @@
           </div>
           <div style="display:flex;flex-direction:column;gap:14px">
             ${state.projects.map((p) => {
-              const pTasks = state.tasks.filter((t) => t.projectId === p.id);
-              const pDone = pTasks.filter((t) => t.status === 'Done').length;
-              const pct = pTasks.length ? Math.round((pDone / pTasks.length) * 100) : 0;
-              const lead = PMStore.getMember(p.leadId);
-              return `
+      const pTasks = state.tasks.filter((t) => t.projectId === p.id);
+      const pDone = pTasks.filter((t) => t.status === 'Done').length;
+      const pct = pTasks.length ? Math.round((pDone / pTasks.length) * 100) : 0;
+      const lead = PMStore.getMember(p.leadId);
+      return `
                 <div style="display:flex;flex-direction:column;gap:6px;padding-bottom:10px;border-bottom:1px solid var(--border)">
                   <div class="flex justify-between items-center">
                     <div class="flex items-center gap-2">
@@ -78,7 +78,7 @@
                   </div>
                 </div>
               `;
-            }).join('')}
+    }).join('')}
           </div>
         </div>
 
@@ -110,8 +110,8 @@
         </div>
         <div style="display:flex;flex-direction:column;gap:10px">
           ${state.activities.slice(0, 8).map((a) => {
-            const actor = PMStore.getMember(a.actorId);
-            return `
+      const actor = PMStore.getMember(a.actorId);
+      return `
               <div class="flex items-center justify-between" style="padding-bottom:8px;border-bottom:1px solid var(--border)">
                 <div class="flex items-center gap-2">
                   ${UI.avatarHTML(actor, true)}
@@ -120,7 +120,7 @@
                 <span class="muted">${UI.esc(a.timestamp)}</span>
               </div>
             `;
-          }).join('')}
+    }).join('')}
         </div>
       </div>
     `;
@@ -147,11 +147,11 @@
       </div>
       <div class="grid-3">
         ${projects.map((p) => {
-          const pTasks = state.tasks.filter((t) => t.projectId === p.id);
-          const done = pTasks.filter((t) => t.status === 'Done').length;
-          const pct = pTasks.length ? Math.round((done / pTasks.length) * 100) : 0;
-          const lead = PMStore.getMember(p.leadId);
-          return `
+      const pTasks = state.tasks.filter((t) => t.projectId === p.id);
+      const done = pTasks.filter((t) => t.status === 'Done').length;
+      const pct = pTasks.length ? Math.round((done / pTasks.length) * 100) : 0;
+      const lead = PMStore.getMember(p.leadId);
+      return `
             <div class="card" style="display:flex;flex-direction:column;gap:12px;border-top:4px solid ${UI.esc(p.color)}">
               <div class="flex justify-between items-center">
                 <span class="badge badge-neutral">${UI.esc(p.key)}</span>
@@ -183,7 +183,7 @@
               </div>
             </div>
           `;
-        }).join('')}
+    }).join('')}
       </div>
     `;
 
@@ -210,8 +210,8 @@
       </div>
       <div class="kanban-board">
         ${columns.map((col) => {
-          const colTasks = tasks.filter((t) => t.status === col);
-          return `
+      const colTasks = tasks.filter((t) => t.status === col);
+      return `
             <div class="kanban-col" data-col-status="${col}">
               <div class="kanban-col-header">
                 <span>${col}</span>
@@ -219,9 +219,9 @@
               </div>
               <div class="kanban-col-list" style="display:flex;flex-direction:column;gap:10px;flex:1">
                 ${colTasks.map((t) => {
-                  const assignee = PMStore.getMember(t.assigneeId);
-                  const proj = PMStore.getProject(t.projectId);
-                  return `
+        const assignee = PMStore.getMember(t.assigneeId);
+        const proj = PMStore.getProject(t.projectId);
+        return `
                     <div class="kanban-card" draggable="true" data-task-id="${UI.esc(t.id)}">
                       <div class="flex justify-between items-center">
                         <span class="muted" style="font-weight:700">${UI.esc(t.id)}</span>
@@ -238,11 +238,11 @@
                       </div>
                     </div>
                   `;
-                }).join('')}
+      }).join('')}
               </div>
             </div>
           `;
-        }).join('')}
+    }).join('')}
       </div>
     `;
 
@@ -299,7 +299,7 @@
     const tasks = getFilteredTasks(state, searchQuery).filter(t => {
       if (taskFilters.scope === 'mine' && t.assigneeId !== state.currentUserId) return false;
       if (taskFilters.scope === 'team' && taskFilters.assignee !== 'all' &&
-          t.assigneeId !== taskFilters.assignee) return false;
+        t.assigneeId !== taskFilters.assignee) return false;
       if (taskFilters.status !== 'all' && t.status !== taskFilters.status) return false;
       return true;
     });
@@ -369,7 +369,7 @@
             </thead>
             <tbody>
               ${tasks.map((t) => {
-                return `
+      return `
                   <tr class="${t.status === 'Done' ? 'task-row-done' : ''}">
                     <td>
                       <a href="#" data-open-task="${UI.esc(t.id)}" style="color:var(--primary);font-weight:700;text-decoration:none">${UI.esc(t.id)}</a>
@@ -418,7 +418,7 @@
                     </td>
                   </tr>
                 `;
-              }).join('') || '<tr><td colspan="10" class="muted">No tasks match your filter.</td></tr>'}
+    }).join('') || '<tr><td colspan="10" class="muted">No tasks match your filter.</td></tr>'}
             </tbody>
           </table>
         </div>
@@ -440,10 +440,18 @@
       renderTaskList(container, state, searchQuery);
     };
     const addBtn = container.querySelector('#list-add-task');
-    if (canManageAll) addBtn.onclick = () => UI.openTaskModal();
-    else addBtn.remove();
-    if (!canManageAll) {
-      container.querySelector('label[title="Import .xlsx, .xls, or .csv"]')?.remove();
+
+    if (canManageAll) {
+      addBtn.onclick = () => UI.openTaskModal();
+    } else {
+      addBtn.remove();
+    }
+
+    // Import is available to Admin, Manager and Member.
+    if (!['Admin', 'Manager', 'Member'].includes(user?.accessLevel)) {
+      container
+        .querySelector('label[title="Import .xlsx, .xls, or .csv"]')
+        ?.remove();
     }
     container.querySelectorAll('[data-inline-field]').forEach(el => {
       const task = state.tasks.find(t => t.id === el.getAttribute('data-task-id'));
@@ -692,8 +700,33 @@
             return;
           }
 
+          if (user?.accessLevel === 'Member') {
+            const conflicts = mapped.filter(row => {
+              const existing = state.tasks.find(
+                t => t.id.toLowerCase() === String(row.id || '').trim().toLowerCase()
+              );
+
+              return existing && existing.assigneeId !== state.currentUserId;
+            });
+
+            if (conflicts.length) {
+              showImportErrorModal([
+                'Members cannot update tasks assigned to other employees.'
+              ]);
+              return;
+            }
+
+            // Member imports always belong to the signed-in Member.
+            mapped.forEach(row => {
+              row.assignee = user.name;
+            });
+          }
+
           const res = PMStore.importTasks(mapped);
-          UI.toast(`Verified & imported: ${res.created} created, ${res.updated} updated`);
+
+          UI.toast(
+            `Import started: ${res.created} created, ${res.updated} updated. Check MongoDB save status.`
+          );
         } catch (err) {
           showImportErrorModal(['Failed to parse spreadsheet: ' + (err.message || 'Invalid or corrupted file.')]);
         }
