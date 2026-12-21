@@ -5,10 +5,10 @@
 
   // Business data is loaded exclusively from MongoDB after authentication.
   const DEFAULT_STATE = {
-    theme:'light', currentUserId:'', selectedProjectId:'all', activeView:'dashboard',
-    projects:[], members:[], tasks:[], sprints:[], timeLogs:[], activities:[], ecrs:[], ecns:[]
+    theme: 'light', currentUserId: '', selectedProjectId: 'all', activeView: 'dashboard',
+    projects: [], members: [], tasks: [], sprints: [], timeLogs: [], activities: [], ecrs: [], ecns: []
   };
-  const DATA_KEYS = ['projects','members','tasks','sprints','timeLogs','activities','ecrs','ecns'];
+  const DATA_KEYS = ['projects', 'members', 'tasks', 'sprints', 'timeLogs', 'activities', 'ecrs', 'ecns'];
   let state = structuredClone(DEFAULT_STATE);
   let baseline = {};
   let sessionUserId = '';
@@ -27,113 +27,123 @@
     if (dot) dot.style.background = connectedNow ? 'var(--success)' : 'var(--warning)';
   }
   function stripSecret(record) {
-    const copy = {...record};
+    const copy = { ...record };
     delete copy.passwordHash;
     delete copy.password;
     return copy;
   }
   function exportData(s) {
-    return Object.fromEntries(DATA_KEYS.map(k => [k,(s[k] || []).map(x=>stripSecret(x))]));
+    return structuredClone(
+      Object.fromEntries(
+        DATA_KEYS.map(k => [
+          k,
+          (s[k] || []).map(x => stripSecret(x))
+        ])
+      )
+    );
   }
-  function collectionMap(arr) { return new Map((arr||[]).map(x=>[x.id,x])); }
+  function collectionMap(arr) { return new Map((arr || []).map(x => [x.id, x])); }
   function computeChanges() {
     const changes = [];
     DATA_KEYS.forEach(name => {
       const previous = collectionMap(baseline[name]);
       const next = collectionMap(state[name]);
-      next.forEach((item,id) => {
+      next.forEach((item, id) => {
         const old = previous.get(id);
         if (!old || JSON.stringify(stripSecret(item)) !== JSON.stringify(stripSecret(old))) {
-          changes.push({collection:name,action:'upsert',id,record:item,expectedVersion:old?._version || 0});
+          changes.push({ collection: name, action: 'upsert', id, record: item, expectedVersion: old?._version || 0 });
         }
       });
-      previous.forEach((old,id) => { if(!next.has(id)) changes.push({collection:name,action:'delete',id,expectedVersion:old._version||0}); });
+      previous.forEach((old, id) => { if (!next.has(id)) changes.push({ collection: name, action: 'delete', id, expectedVersion: old._version || 0 }); });
     });
     return changes;
   }
-  async function request(url,options) {
-    const res = await fetch(url, { credentials:'same-origin', cache:'no-store', ...options });
-    const json = await res.json().catch(()=>({}));
+  async function request(url, options) {
+    const res = await fetch(url, { credentials: 'same-origin', cache: 'no-store', ...options });
+    const json = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
     return json;
   }
   function applyRemote(data) {
-    const prefs = { theme:state.theme, activeView:state.activeView, selectedProjectId:state.selectedProjectId };
+    const prefs = { theme: state.theme, activeView: state.activeView, selectedProjectId: state.selectedProjectId };
     DATA_KEYS.forEach(k => state[k] = data[k] || []);
     baseline = exportData(state);
-    Object.assign(state,prefs);
-    if (!state.projects.some(p=>p.id===state.selectedProjectId)) state.selectedProjectId='all';
-    if (sessionUserId) state.currentUserId=sessionUserId;
+    Object.assign(state, prefs);
+    if (!state.projects.some(p => p.id === state.selectedProjectId)) state.selectedProjectId = 'all';
+    if (sessionUserId) state.currentUserId = sessionUserId;
     notify();
   }
   async function refreshFromDB() {
     if (saving || computeChanges().length) return;
-    const {data} = await request('/api/state');
+    const { data } = await request('/api/state');
     applyRemote(data);
-    status(true,'MongoDB Connected');
+    status(true, 'MongoDB Connected');
   }
   async function syncChanges() {
     if (saving || !sessionUserId) return;
     const changes = computeChanges();
     if (!changes.length) return;
     saving = true;
-    status(false,'Saving to MongoDB...');
+    status(false, 'Saving to MongoDB...');
     try {
       // Send record changes, not the complete workspace. No private view state is sent.
-      const {applied} = await request('/api/changes',{ method:'POST',headers:{'Content-Type':'application/json'}, body:JSON.stringify({changes}) });
+      const { applied } = await request('/api/changes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ changes }) });
       for (const result of applied) {
-        const arr=baseline[result.collection] || (baseline[result.collection]=[]);
-        const ix=arr.findIndex(x=>x.id===result.id);
-        if(result.action==='delete') {if(ix!==-1) arr.splice(ix,1);}
+        const arr = baseline[result.collection] || (baseline[result.collection] = []);
+        const ix = arr.findIndex(x => x.id === result.id);
+        if (result.action === 'delete') { if (ix !== -1) arr.splice(ix, 1); }
         else {
-          const sent=changes.find(x=>x.collection===result.collection && x.id===result.id);
-          const doc={...stripSecret(sent.record),_version:result.version};
-          if(ix===-1) arr.push(doc); else arr[ix]=doc;
-          const live=state[result.collection].find(x=>x.id===result.id);
-          if(live) {live._version=result.version;delete live.password;delete live.passwordHash;}
+          const sent = changes.find(x => x.collection === result.collection && x.id === result.id);
+          const doc = structuredClone({
+            ...stripSecret(sent.record),
+            _version: result.version
+          });
+          if (ix === -1) arr.push(doc); else arr[ix] = doc;
+          const live = state[result.collection].find(x => x.id === result.id);
+          if (live) { live._version = result.version; delete live.password; delete live.passwordHash; }
         }
       }
-      lastError='';
-      status(true,'MongoDB Saved');
-    } catch(e) {
-      lastError=e.message;
-      status(false,'Not saved: '+e.message);
-      console.error('MongoDB save failed:',e);
-      if(window.UI?.toast) window.UI.toast('Database save failed: '+e.message);
+      lastError = '';
+      status(true, 'MongoDB Saved');
+    } catch (e) {
+      lastError = e.message;
+      status(false, 'Not saved: ' + e.message);
+      console.error('MongoDB save failed:', e);
+      if (window.UI?.toast) window.UI.toast('Database save failed: ' + e.message);
     } finally {
-      saving=false;
-      if(!lastError && computeChanges().length) scheduleSync();
+      saving = false;
+      if (!lastError && computeChanges().length) scheduleSync();
     }
   }
   function scheduleSync() {
     clearTimeout(syncTimer);
-    syncTimer=setTimeout(syncChanges,350);
+    syncTimer = setTimeout(syncChanges, 350);
   }
   function saveState() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({theme:state.theme,activeView:state.activeView,selectedProjectId:state.selectedProjectId}));
-    } catch (_) {}
-    if(sessionUserId && computeChanges().length) scheduleSync();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ theme: state.theme, activeView: state.activeView, selectedProjectId: state.selectedProjectId }));
+    } catch (_) { }
+    if (sessionUserId && computeChanges().length) scheduleSync();
     notify();
   }
   async function initialize() {
     try {
-      const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}');
-      for(const key of ['theme','activeView','selectedProjectId']) if(saved[key]) state[key]=saved[key];
-    } catch (_) {}
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+      for (const key of ['theme', 'activeView', 'selectedProjectId']) if (saved[key]) state[key] = saved[key];
+    } catch (_) { }
     try {
-      const session=await request('/api/session');
-      sessionUserId=session.member.id;
-      state.currentUserId=sessionUserId;
-      const {data}=await request('/api/state');
+      const session = await request('/api/session');
+      sessionUserId = session.member.id;
+      state.currentUserId = sessionUserId;
+      const { data } = await request('/api/state');
       applyRemote(data);
-      status(true,'MongoDB Connected');
-    } catch(e) {
-      sessionUserId='';
-      status(false,'Sign in for MongoDB');
+      status(true, 'MongoDB Connected');
+    } catch (e) {
+      sessionUserId = '';
+      status(false, 'Sign in for MongoDB');
     }
     notify();
-    setInterval(()=>{if(sessionUserId && !saving && !computeChanges().length) refreshFromDB().catch(e=>status(false,'Sync error'));},15000);
+    setInterval(() => { if (sessionUserId && !saving && !computeChanges().length) refreshFromDB().catch(e => status(false, 'Sync error')); }, 15000);
   }
 
   function uid(prefix) {
@@ -186,24 +196,24 @@
     },
     getSessionUserId: () => sessionUserId,
     initialize,
-    authenticate: async (username,password) => {
+    authenticate: async (username, password) => {
       try {
-        const {member}=await request('/api/login', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password})});
-        sessionUserId=member.id;
-        state.currentUserId=member.id;
-        const {data}=await request('/api/state');
+        const { member } = await request('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) });
+        sessionUserId = member.id;
+        state.currentUserId = member.id;
+        const { data } = await request('/api/state');
         applyRemote(data);
-        status(true,'MongoDB Connected');
-        return {ok:true,member};
-      } catch(e) { return {ok:false,error:e.message}; }
+        status(true, 'MongoDB Connected');
+        return { ok: true, member };
+      } catch (e) { return { ok: false, error: e.message }; }
     },
     logout: async () => {
-      try {await request('/api/logout',{method:'POST'});} catch(e) {console.error(e);}
-      sessionUserId='';
-      DATA_KEYS.forEach(k=>state[k]=[]);
-      baseline=exportData(state);
+      try { await request('/api/logout', { method: 'POST' }); } catch (e) { console.error(e); }
+      sessionUserId = '';
+      DATA_KEYS.forEach(k => state[k] = []);
+      baseline = exportData(state);
       notify();
-      status(false,'Signed out');
+      status(false, 'Signed out');
     },
     getMember: (id) => state.members.find((m) => m.id === id) || null,
     getProject: (id) => state.projects.find((p) => p.id === id) || null,
@@ -304,6 +314,7 @@
     addComment: (taskId, text) => {
       const task = state.tasks.find((t) => t.id === taskId);
       if (!task || !text.trim()) return;
+      if (!Array.isArray(task.comments)) task.comments = [];
       task.comments.push({
         id: uid('cmt'),
         authorId: state.currentUserId,

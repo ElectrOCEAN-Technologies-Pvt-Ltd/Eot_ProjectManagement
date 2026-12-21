@@ -1,10 +1,23 @@
 
 const { MongoClient } = require("mongodb");
 
-// Load local credentials only during local development.
-// Vercel provides environment variables automatically.
-if (!process.env.MONGODB_URI && process.env.NODE_ENV !== "production") {
-  require("dotenv").config({ path: ".env.local" });
+// Load local environment variables first.
+// Vercel provides production variables automatically.
+if (process.env.NODE_ENV !== "production") {
+  require("dotenv").config({
+    path: ".env.local",
+    override: false
+  });
+}
+
+// Apply public DNS only for local development.
+if (
+  process.env.NODE_ENV !== "production" &&
+  process.env.MONGODB_USE_PUBLIC_DNS === "true"
+) {
+  const dns = require("node:dns");
+
+  dns.setServers(["8.8.8.8", "1.1.1.1"]);
 }
 
 let clientPromise = null;
