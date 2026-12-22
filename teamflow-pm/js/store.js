@@ -43,9 +43,20 @@
     );
   }
   function collectionMap(arr) { return new Map((arr || []).map(x => [x.id, x])); }
-  function computeChanges() {
-    const changes = [];
-    DATA_KEYS.forEach(name => {
+  
+function computeChanges() {
+  const changes = [];
+  DATA_KEYS.forEach(name => {
+    const currentUser = state.members.find(
+      m => m.id === sessionUserId
+    );
+
+    // Do not submit browser-generated activity logs for Members.
+    if (name === 'activities' &&
+        currentUser?.accessLevel === 'Member') {
+      return;
+    }
+
       const previous = collectionMap(baseline[name]);
       const next = collectionMap(state[name]);
       next.forEach((item, id) => {
@@ -61,7 +72,12 @@
   async function request(url, options) {
     const res = await fetch(url, { credentials: 'same-origin', cache: 'no-store', ...options });
     const json = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
+    if (!res.ok) {
+  const error = new Error(json.error || `HTTP ${res.status}`);
+  error.status = res.status;
+  error.applied = json.applied || [];
+  throw error;
+}
     return json;
   }
   function applyRemote(data) {
@@ -79,42 +95,150 @@
     applyRemote(data);
     status(true, 'MongoDB Connected');
   }
-  async function syncChanges() {
-    if (saving || !sessionUserId) return;
-    const changes = computeChanges();
-    if (!changes.length) return;
-    saving = true;
-    status(false, 'Saving to MongoDB...');
-    try {
-      // Send record changes, not the complete workspace. No private view state is sent.
-      const { applied } = await request('/api/changes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ changes }) });
-      for (const result of applied) {
-        const arr = baseline[result.collection] || (baseline[result.collection] = []);
-        const ix = arr.findIndex(x => x.id === result.id);
-        if (result.action === 'delete') { if (ix !== -1) arr.splice(ix, 1); }
-        else {
-          const sent = changes.find(x => x.collection === result.collection && x.id === result.id);
-          const doc = structuredClone({
-            ...stripSecret(sent.record),
-            _version: result.version
-          });
-          if (ix === -1) arr.push(doc); else arr[ix] = doc;
-          const live = state[result.collection].find(x => x.id === result.id);
-          if (live) { live._version = result.version; delete live.password; delete live.passwordHash; }
+
+function acknowledgeSaved(applied, changes) {
+  for (const result of applied) {
+    const arr = baseline[result.collection] ||
+      (baseline[result.collection] = []);
+
+    const ix = arr.findIndex(x => x.id === result.id);
+
+    if (result.action === 'delete') {
+      if (ix !== -1) arr.splice(ix, 1);
+      continue;
+    }
+
+    const sent = changes.find(x =>
+      x.collection === result.collection &&
+      x.id === result.id
+    );
+
+    if (!sent) continue;
+
+    const doc = structuredClone({
+      ...stripSecret(sent.record),
+      _version: result.version
+    });
+
+    if (ix === -1) arr.push(doc);
+    else arr[ix] = doc;
+
+    const live = state[result.collection]
+      ?.find(x => x.id === result.id);
+
+    if (live) live._version = result.version;
+  }
+}
+
+  
+async function syncChanges() {
+  if (saving || !sessionUserId) return;
+
+  const changes = computeChanges();
+  if (!changes.length) return;
+
+  saving = true;
+  status(false, 'Saving to MongoDB...');
+
+  try {
+    const { applied } = await request('/api/changes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ changes })
+    });
+
+    acknowledgeSaved(applied, changes);
+
+    lastError = '';
+    status(true, 'MongoDB Saved');
+
+  } catch (e) {
+    // A batch can save some records before another conflicts.
+    acknowledgeSaved(e.applied || [], changes);
+
+    lastError = e.message;
+
+    if (e.status === 409) {
+      const match = e.message.match(
+        /Conflict on tasks\/([^\s.]+)/
+      );
+
+      if (match) {
+        const taskId = match[1];
+
+        try {
+          const { data } = await request('/api/state');
+          const remote = data.tasks?.find(t => t.id === taskId);
+          const old = baseline.tasks?.find(t => t.id === taskId);
+          const live = state.tasks.find(t => t.id === taskId);
+
+          if (remote && old && live) {
+            // Only changes made locally since the last
+            // database snapshot should be preserved.
+            const changed = Object.keys(live).filter(key =>
+              key !== '_version' &&
+              key !== '_id' &&
+              JSON.stringify(live[key]) !==
+              JSON.stringify(old[key])
+            );
+
+            // Do not overwrite another employee's
+            // modification to the same field.
+            const conflict = changed.some(key =>
+              JSON.stringify(remote[key]) !==
+                JSON.stringify(old[key]) &&
+              JSON.stringify(remote[key]) !==
+                JSON.stringify(live[key])
+            );
+
+            if (!conflict) {
+              const merged = structuredClone(remote);
+
+              for (const key of changed) {
+                merged[key] = structuredClone(live[key]);
+              }
+
+              const baselineIndex =
+                baseline.tasks.findIndex(t => t.id === taskId);
+
+              const stateIndex =
+                state.tasks.findIndex(t => t.id === taskId);
+
+              baseline.tasks[baselineIndex] =
+                structuredClone(remote);
+
+              state.tasks[stateIndex] = merged;
+
+              lastError = '';
+              status(true, 'Reconciled task changes');
+              notify();
+
+              return;
+            }
+          }
+        } catch (refreshError) {
+          console.error('Conflict refresh failed:', refreshError);
         }
       }
-      lastError = '';
-      status(true, 'MongoDB Saved');
-    } catch (e) {
-      lastError = e.message;
+
+      status(false, 'Task changed elsewhere — review required');
+      window.UI?.toast(
+        'Another user changed this task. Preserve your edits and reload.'
+      );
+    } else {
       status(false, 'Not saved: ' + e.message);
       console.error('MongoDB save failed:', e);
-      if (window.UI?.toast) window.UI.toast('Database save failed: ' + e.message);
-    } finally {
-      saving = false;
-      if (!lastError && computeChanges().length) scheduleSync();
+      window.UI?.toast('Database save failed: ' + e.message);
+    }
+  } finally {
+    saving = false;
+
+    if (!lastError && computeChanges().length) {
+      scheduleSync();
     }
   }
+}
+
   function scheduleSync() {
     clearTimeout(syncTimer);
     syncTimer = setTimeout(syncChanges, 350);
@@ -169,7 +293,7 @@
       detail,
       timestamp: nowStamp()
     });
-    if (state.activities.length > 60) state.activities.length = 60;
+    // if (state.activities.length > 60) state.activities.length = 60;
   }
 
   window.PMStore = {
