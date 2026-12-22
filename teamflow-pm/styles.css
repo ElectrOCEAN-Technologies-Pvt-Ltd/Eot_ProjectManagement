@@ -989,6 +989,56 @@ tr:hover td {
 }
 
 
+/* Attachment document viewer */
+
+.attachment-preview-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  background: rgba(15, 23, 42, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.attachment-preview-panel {
+  width: min(1100px, 98vw);
+  height: min(850px, 94vh);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 12px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.attachment-preview-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.attachment-preview-header strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.attachment-preview-content {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: #f1f5f9;
+  color: #0f172a;
+  padding: 12px;
+}
+
+
+
 /* Utility */
 .flex {
   display: flex;
@@ -1044,3 +1094,11 @@ tr:hover td {
     width: 150px;
   }
 }
+/* Project and task file attachments */
+.attachments-box{padding:14px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface);display:flex;flex-direction:column;gap:10px}
+.attachments-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.attach-upload-label{cursor:pointer}
+.attachment-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)}
+.attachment-label{min-width:0;overflow-wrap:anywhere;display:flex;flex-direction:column;gap:2px}
+.attachment-label small{color:var(--text-muted)}
+.attachment-actions{display:flex;gap:6px;flex-wrap:wrap;flex-shrink:0}

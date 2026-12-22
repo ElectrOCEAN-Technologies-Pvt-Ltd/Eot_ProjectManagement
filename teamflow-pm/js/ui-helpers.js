@@ -146,10 +146,12 @@
         </div>
       </form>
       ${isEdit ? renderTaskExtrasHTML(task) : ''}
+      ${isEdit ? `<section class="attachments-box" data-attach-type="task" data-attach-id="${esc(task.id)}"><div class="attachments-head"><strong>Task Attachments</strong><label class="btn btn-outline btn-sm attach-upload-label">Upload File<input type="file" class="attach-picker hidden" accept=".pdf,.doc,.docx,.ppt,.pptx" /></label></div><p class="muted attach-help">PDF, Word or PowerPoint · Max 20 MB</p><div class="attachments-list muted">Loading documents...</div></section>` : ''}
     `;
 
     openModal(isEdit ? `${task.id} — Task Details` : 'Create New Task', html, (body) => {
       body.querySelector('#cancel-modal-btn').onclick = closeModal;
+      if (isEdit) window.PMAttachments?.mount(body, 'task', task.id);
       body.querySelector('#task-form').onsubmit = (e) => {
         e.preventDefault();
         const fd = new FormData(e.target);
@@ -329,10 +331,12 @@
           </div>
         </div>
       </form>
+      ${isEdit ? `<section class="attachments-box" data-attach-type="project" data-attach-id="${esc(proj.id)}"><div class="attachments-head"><strong>Project Documents</strong><label class="btn btn-outline btn-sm attach-upload-label">Upload File<input type="file" class="attach-picker hidden" accept=".pdf,.doc,.docx,.ppt,.pptx" /></label></div><p class="muted attach-help">PDF, Word or PowerPoint · Max 20 MB</p><div class="attachments-list muted">Loading documents...</div></section>` : ''}
     `;
 
     openModal(isEdit ? `Edit ${proj.name}` : 'Create New Project', html, (body) => {
       body.querySelector('#cancel-proj-btn').onclick = closeModal;
+      if (isEdit) window.PMAttachments?.mount(body, 'project', proj.id);
       body.querySelector('#project-form').onsubmit = (e) => {
         e.preventDefault();
         const fd = new FormData(e.target);
